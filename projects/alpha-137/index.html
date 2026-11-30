@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>137 시뮬레이터 · chz.137</title>
+  <meta name="description" content="미세구조상수 α가 달라지면 수소 원자는 어떻게 변할까? 슬라이더로 직접 바꿔 보는 시뮬레이션입니다.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+KR:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+  <style>
+    /* ---------- 시뮬레이터 전용 스타일 ---------- */
+    .panel {
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 24px;
+    }
+    .control-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .control-head label { font-family: var(--serif); font-size: 1.1rem; }
+    .readout { font-family: var(--mono); color: var(--accent); font-size: 0.95rem; }
+
+    input[type="range"] {
+      width: 100%;
+      appearance: none;
+      -webkit-appearance: none;
+      height: 4px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, var(--accent-2), var(--accent));
+      outline: none;
+      margin: 10px 0 6px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: var(--text);
+      border: 3px solid var(--accent);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: var(--text);
+      border: 3px solid var(--accent);
+      cursor: pointer;
+    }
+    input[type="range"]:focus-visible { box-shadow: 0 0 0 3px rgba(232,161,92,.35); }
+
+    .scale { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+    .presets button {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 14px;
+      cursor: pointer;
+      transition: border-color .2s, color .2s;
+    }
+    .presets button:hover, .presets button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .atom-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    #atom { width: 100%; max-width: 320px; aspect-ratio: 1; display: block; }
+    .caption { font-size: 0.8rem; color: var(--muted); text-align: center; margin-top: 8px; }
+
+    .stats { list-style: none; display: grid; gap: 10px; align-content: start; }
+    .stat { border-bottom: 1px dashed var(--line); padding-bottom: 10px; }
+    .stat:last-child { border-bottom: none; }
+    .stat .k { font-size: 0.82rem; color: var(--muted); }
+    .stat .v { font-family: var(--mono); font-size: 1.1rem; color: var(--text); }
+    .stat .d { font-family: var(--mono); font-size: 0.75rem; margin-left: 6px; }
+    .up { color: var(--accent); }
+    .down { color: #8fb3c9; }
+    .same { color: var(--muted); }
+
+    #spectrum { width: 100%; height: 120px; display: block; margin-top: 8px; }
+    .spectrum-note { font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+    .spectrum-note strong { color: var(--accent); font-weight: 500; }
+
+    .formulas { list-style: none; display: grid; gap: 10px; margin-top: 18px; }
+    .formulas li {
+      display: grid;
+      grid-template-columns: 9.5em 1fr;
+      gap: 12px;
+      align-items: baseline;
+      font-size: 0.92rem;
+    }
+    .formulas code { font-family: var(--mono); color: var(--accent); }
+    .formulas span { color: var(--muted); }
+
+    .callout {
+      margin-top: 22px;
+      padding: 16px 18px;
+      border-left: 3px solid var(--accent-2);
+      background: rgba(201,116,74,.08);
+      border-radius: 0 10px 10px 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .think { margin-top: 8px; padding-left: 1.2em; color: var(--muted); }
+    .think li + li { margin-top: 8px; }
+    .refs { margin-top: 12px; font-size: 0.85rem; padding-left: 1.2em; color: var(--muted); }
+    .refs a { color: var(--accent); }
+    .refs a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+    .back { display: inline-block; margin-top: 40px; color: var(--muted); font-size: 0.9rem; }
+    .back:hover { color: var(--accent); }
+
+    @media (max-width: 620px) {
+      .panel { padding: 18px 16px; }
+      .sim-grid { grid-template-columns: 1fr; }
+      .formulas li { grid-template-columns: 1fr; gap: 2px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <a class="logo" href="../../">chz<span>.137</span></a>
+    <nav>
+      <a href="#sim">Simulator</a>
+      <a href="#how">How</a>
+      <a href="#think">Think</a>
+      <a href="../../#projects">Projects</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow mono">Project 01 · Simulation</p>
+      <h1>137 <em>시뮬레이터</em></h1>
+      <p class="lead">
+        만약 미세구조상수 α가 지금과 달랐다면, 우주에서 가장 단순한 원자인 수소는 어떻게 변할까요?
+        아래 슬라이더를 움직여 직접 확인해 보세요.
+      </p>
+      <div class="glow" aria-hidden="true"></div>
+    </section>
+
+    <!-- 시뮬레이터 -->
+    <section id="sim" class="section">
+      <h2><span class="num mono">01</span>Simulator</h2>
+
+      <div class="panel">
+        <div class="control-head">
+          <label for="alpha">α를 몇 배로 바꿀까요?</label>
+          <output id="readout" class="readout" for="alpha">1.00× · α⁻¹ = 137.04</output>
+        </div>
+        <input id="alpha" type="range" min="-1" max="1" step="0.001" value="0" aria-describedby="readout">
+        <div class="scale"><span>0.5× (약하게)</span><span>1× (우리 우주)</span><span>2× (강하게)</span></div>
+        <div class="presets" role="group" aria-label="미리 정해 둔 값">
+          <button type="button" data-r="0.5">0.5×</button>
+          <button type="button" data-r="0.8">0.8×</button>
+          <button type="button" data-r="1" aria-pressed="true">1× 우리 우주</button>
+          <button type="button" data-r="1.25">1.25×</button>
+          <button type="button" data-r="2">2×</button>
+        </div>
+      </div>
+
+      <div class="sim-grid">
+        <div class="panel atom-wrap">
+          <canvas id="atom" aria-label="수소 원자 보어 모형 그림" role="img"></canvas>
+          <p class="caption">점선 원 = 우리 우주의 궤도 크기</p>
+        </div>
+
+        <ul class="panel stats" aria-live="polite">
+          <li class="stat">
+            <div class="k">원자 크기 (보어 반지름)</div>
+            <div><span class="v" id="s-radius">0.529 Å</span><span class="d" id="d-radius"></span></div>
+          </li>
+          <li class="stat">
+            <div class="k">전자를 떼어내는 에너지 (이온화)</div>
+            <div><span class="v" id="s-energy">13.6 eV</span><span class="d" id="d-energy"></span></div>
+          </li>
+          <li class="stat">
+            <div class="k">바닥 상태 전자의 속력</div>
+            <div><span class="v" id="s-speed">2,188 km/s</span><span class="d" id="d-speed"></span></div>
+          </li>
+          <li class="stat">
+            <div class="k">빨간 수소 선 (Hα) 파장</div>
+            <div><span class="v" id="s-halpha">656 nm</span><span class="d" id="d-halpha"></span></div>
+          </li>
+          <li class="stat">
+            <div class="k">존재할 수 있는 원소의 한계 (Z ≈ 1/α)</div>
+            <div><span class="v" id="s-zmax">137번</span><span class="d" id="d-zmax"></span></div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <div class="control-head" style="margin-bottom:0">
+          <label>수소의 발머 계열 스펙트럼</label>
+          <span class="readout" style="font-size:.78rem">100 nm ─ 3000 nm</span>
+        </div>
+        <canvas id="spectrum" aria-label="수소 스펙트럼선 위치" role="img"></canvas>
+        <p class="spectrum-note" id="spectrum-note"></p>
+      </div>
+    </section>
+
+    <!-- 원리 -->
+    <section id="how" class="section">
+      <h2><span class="num mono">02</span>How it works</h2>
+      <div class="prose">
+        <p>
+          α ≈ 1/137은 전자기력이 얼마나 강한지를 나타내는, <strong>단위가 없는</strong> 수입니다.
+          보어 모형에서 수소 원자의 성질은 모두 α의 거듭제곱으로 정리됩니다.
+        </p>
+      </div>
+      <ul class="formulas">
+        <li><code>a₀ = ħ / (mₑ c α)</code><span>원자 크기는 α에 반비례 — α가 커지면 원자가 작아집니다.</span></li>
+        <li><code>E₁ = ½ α² mₑc²</code><span>결합 에너지는 α²에 비례 — 전자가 더 단단히 붙잡힙니다.</span></li>
+        <li><code>v = α c</code><span>전자 속력은 α에 비례 — 그래서 α를 "전자 속력 ÷ 빛의 속력"으로 읽을 수도 있습니다.</span></li>
+        <li><code>λ ∝ 1 / α²</code><span>방출하는 빛의 파장은 α²에 반비례 — 색이 바뀝니다.</span></li>
+        <li><code>Z<sub>max</sub> ≈ 1 / α</code><span>원자번호 Z인 원자의 안쪽 전자 속력은 약 Zαc라서, Z가 1/α에 가까워지면 빛의 속력에 다가갑니다.</span></li>
+      </ul>
+      <div class="callout">
+        이 시뮬레이터는 <strong>α만 바꾸고</strong> 전자의 질량·빛의 속력 같은 나머지는 그대로 둔 단순한 모형입니다.
+        실제로는 원자핵의 크기와 상대론적 효과 때문에 원소의 한계는 137보다 조금 더 복잡하게 정해집니다.
+      </div>
+    </section>
+
+    <!-- 생각해 볼 거리 -->
+    <section id="think" class="section">
+      <h2><span class="num mono">03</span>Think</h2>
+      <ul class="think">
+        <li>α를 2배로 하면 수소의 빨간 빛이 자외선으로 밀려나 눈에 보이지 않게 됩니다. 그런 우주의 밤하늘 성운은 어떤 색일까요?</li>
+        <li>α가 커지면 원자가 작아지고 결합이 단단해집니다. 화학 반응과 물의 성질은 어떻게 달라질까요?</li>
+        <li>α를 0.5배로 하면 존재할 수 있는 원소가 약 274번까지 늘어납니다. 그 우주의 주기율표는 어떤 모습일까요?</li>
+      </ul>
+      <ol class="refs">
+        <li><a href="https://physics.nist.gov/cgi-bin/cuu/Value?alphinv">NIST CODATA — 미세구조상수의 역수 α⁻¹</a></li>
+        <li><a href="https://physics.nist.gov/PhysRefData/Handbook/Tables/hydrogentable2.htm">NIST — 수소 원자의 주요 스펙트럼선</a></li>
+        <li>R. P. Feynman, <em>QED: The Strange Theory of Light and Matter</em> (1985), 4장</li>
+      </ol>
+      <a class="back" href="../../#projects">← 프로젝트 목록으로</a>
+    </section>
+  </main>
+
+  <footer class="footer mono">
+    <span>© 2026 chz.137</span>
+    <span>α⁻¹ = 137.035 999 177 (CODATA 2022)</span>
+  </footer>
+
+  <script>
+  (() => {
+    // ---------- 기준값 (우리 우주) ----------
+    const ALPHA_INV = 137.035999177;
+    const BASE = {
+      radius: 0.529177,   // Å
+      energy: 13.6057,    // eV
+      speed: 2187.69,     // km/s
+      zmax: ALPHA_INV,
+    };
+    // 발머 계열 (n → 2) 공기 중 파장, nm
+    const BALMER = [
+      { name: 'Hα', nm: 656.28 },
+      { name: 'Hβ', nm: 486.13 },
+      { name: 'Hγ', nm: 434.05 },
+      { name: 'Hδ', nm: 410.17 },
+    ];
+    const VIS_MIN = 380, VIS_MAX = 750;
+    const SPEC_MIN = 100, SPEC_MAX = 3000;
+
+    const css = getComputedStyle(document.documentElement);
+    const C = {
+      text: css.getPropertyValue('--text').trim(),
+      muted: css.getPropertyValue('--muted').trim(),
+      line: css.getPropertyValue('--line').trim(),
+      accent: css.getPropertyValue('--accent').trim(),
+      accent2: css.getPropertyValue('--accent-2').trim(),
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const slider = $('alpha');
+    const presetBtns = document.querySelectorAll('.presets button');
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let r = 1; // α 배율
+
+    // ---------- 파장 → 색 ----------
+    function wavelengthToRGB(w) {
+      let R = 0, G = 0, B = 0;
+      if (w >= 380 && w < 440) { R = -(w - 440) / 60; B = 1; }
+      else if (w < 490) { G = (w - 440) / 50; B = 1; }
+      else if (w < 510) { G = 1; B = -(w - 510) / 20; }
+      else if (w < 580) { R = (w - 510) / 70; G = 1; }
+      else if (w < 645) { R = 1; G = -(w - 645) / 65; }
+      else if (w <= 750) { R = 1; }
+      let f = 1;
+      if (w < 420) f = 0.3 + 0.7 * (w - 380) / 40;
+      else if (w > 700) f = 0.3 + 0.7 * (750 - w) / 50;
+      const g = (c) => Math.round(255 * Math.pow(c * f, 0.8));
+      return `rgb(${g(R)}, ${g(G)}, ${g(B)})`;
+    }
+    const isVisible = (nm) => nm >= VIS_MIN && nm <= VIS_MAX;
+
+    // ---------- 숫자 표시 ----------
+    const fmt = (x, d = 0) => x.toLocaleString('ko-KR', { minimumFractionDigits: d, maximumFractionDigits: d });
+    function setDelta(id, factor) {
+      const el = $(id);
+      if (Math.abs(factor - 1) < 0.005) { el.textContent = '기준'; el.className = 'd same'; return; }
+      el.textContent = (factor > 1 ? '▲ ' : '▼ ') + '×' + fmt(factor, 2);
+      el.className = 'd ' + (factor > 1 ? 'up' : 'down');
+    }
+    function bandName(nm) {
+      if (nm < VIS_MIN) return '자외선';
+      if (nm > VIS_MAX) return '적외선';
+      return '가시광선';
+    }
+
+    function updateStats() {
+      $('readout').textContent = `${fmt(r, 2)}× · α⁻¹ = ${fmt(ALPHA_INV / r, 2)}`;
+
+      $('s-radius').textContent = `${fmt(BASE.radius / r, 3)} Å`;
+      setDelta('d-radius', 1 / r);
+
+      $('s-energy').textContent = `${fmt(BASE.energy * r * r, 1)} eV`;
+      setDelta('d-energy', r * r);
+
+      $('s-speed').textContent = `${fmt(BASE.speed * r)} km/s`;
+      setDelta('d-speed', r);
+
+      const ha = BALMER[0].nm / (r * r);
+      $('s-halpha').textContent = `${fmt(ha)} nm · ${bandName(ha)}`;
+      setDelta('d-halpha', 1 / (r * r));
+
+      $('s-zmax').textContent = `${fmt(Math.floor(BASE.zmax / r))}번`;
+      setDelta('d-zmax', 1 / r);
+
+      presetBtns.forEach((b) => b.setAttribute('aria-pressed', Math.abs(+b.dataset.r - r) < 0.005 ? 'true' : 'false'));
+    }
+
+    // ---------- 캔버스 공통 ----------
+    function fitCanvas(cv) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = cv.getBoundingClientRect();
+      cv.width = Math.round(rect.width * dpr);
+      cv.height = Math.round(rect.height * dpr);
+      const ctx = cv.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: rect.width, h: rect.height };
+    }
+
+    // ---------- 스펙트럼 ----------
+    const specCv = $('spectrum');
+    let spec;
+    const xOf = (nm, w) => {
+      const t = (Math.log(nm) - Math.log(SPEC_MIN)) / (Math.log(SPEC_MAX) - Math.log(SPEC_MIN));
+      return 12 + t * (w - 24);
+    };
+    function drawSpectrum() {
+      const { ctx, w, h } = spec;
+      ctx.clearRect(0, 0, w, h);
+      const top = 18, barH = 54;
+
+      // 가시광선 띠
+      const x0 = xOf(VIS_MIN, w), x1 = xOf(VIS_MAX, w);
+      const grad = ctx.createLinearGradient(x0, 0, x1, 0);
+      for (let nm = VIS_MIN; nm <= VIS_MAX; nm += 10) {
+        const t = (Math.log(nm) - Math.log(VIS_MIN)) / (Math.log(VIS_MAX) - Math.log(VIS_MIN));
+        grad.addColorStop(t, wavelengthToRGB(nm));
+      }
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = grad;
+      ctx.fillRect(x0, top, x1 - x0, barH);
+      ctx.globalAlpha = 1;
+
+      // 바깥 영역 테두리
+      ctx.strokeStyle = C.line;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(12.5, top + 0.5, w - 25, barH);
+
+      // 영역 이름
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      ctx.fillStyle = C.muted;
+      ctx.textAlign = 'center';
+      ctx.fillText('UV', (12 + x0) / 2, top - 6);
+      ctx.fillText('visible', (x0 + x1) / 2, top - 6);
+      ctx.fillText('IR', (x1 + w - 12) / 2, top - 6);
+
+      // 눈금
+      ctx.textAlign = 'center';
+      [100, 200, 400, 700, 1000, 2000, 3000].forEach((nm) => {
+        const x = xOf(nm, w);
+        ctx.fillStyle = C.line;
+        ctx.fillRect(x, top + barH, 1, 5);
+        ctx.fillStyle = C.muted;
+        ctx.textAlign = nm === SPEC_MAX ? 'right' : nm === SPEC_MIN ? 'left' : 'center';
+        ctx.fillText(nm, x, top + barH + 18);
+      });
+
+      // 기준 위치 (점선)
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = C.muted;
+      ctx.globalAlpha = 0.5;
+      BALMER.forEach((l) => {
+        const x = xOf(l.nm, w);
+        ctx.beginPath(); ctx.moveTo(x, top + 4); ctx.lineTo(x, top + barH - 4); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+
+      // 현재 스펙트럼선
+      BALMER.forEach((l) => {
+        const nm = l.nm / (r * r);
+        if (nm < SPEC_MIN || nm > SPEC_MAX) return;
+        const x = xOf(nm, w);
+        const vis = isVisible(nm);
+        ctx.strokeStyle = vis ? wavelengthToRGB(nm) : C.text;
+        ctx.globalAlpha = vis ? 1 : 0.45;
+        ctx.lineWidth = 3;
+        if (vis) { ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 10; }
+        ctx.beginPath(); ctx.moveTo(x, top + 2); ctx.lineTo(x, top + barH - 2); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 1;
+      });
+
+      const visibleCount = BALMER.filter((l) => isVisible(l.nm / (r * r))).length;
+      const ha = BALMER[0].nm / (r * r);
+      const haColor = isVisible(ha) ? `<span style="color:${wavelengthToRGB(ha)}">●</span> ` : '';
+      $('spectrum-note').innerHTML =
+        `발머 계열 4개 선 중 <strong>${visibleCount}개</strong>가 눈에 보입니다. ` +
+        `가장 밝은 Hα 선은 ${haColor}<strong>${fmt(ha)} nm (${bandName(ha)})</strong>입니다. ` +
+        `<span style="opacity:.7">점선 = 우리 우주의 위치</span>`;
+    }
+
+    // ---------- 원자 그림 ----------
+    const atomCv = $('atom');
+    let atom;
+    let phase = 0, last = performance.now();
+    function drawAtom(now) {
+      const { ctx, w, h } = atom;
+      const dt = (now - last) / 1000; last = now;
+      const cx = w / 2, cy = h / 2;
+      const baseR = w * 0.24;
+      const orbitR = Math.min(Math.max(baseR / r, w * 0.09), w * 0.47);
+
+      // 각속도 ∝ v / a ∝ α²  (기준 주기 5초)
+      if (!reduceMotion) phase += dt * (2 * Math.PI / 5) * r * r;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // 기준 궤도
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = C.muted;
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, cy, baseR, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+
+      // 전자 구름(따뜻한 빛)
+      const cloud = ctx.createRadialGradient(cx, cy, 0, cx, cy, orbitR * 1.35);
+      cloud.addColorStop(0, 'rgba(232,161,92,0.16)');
+      cloud.addColorStop(1, 'rgba(232,161,92,0)');
+      ctx.fillStyle = cloud;
+      ctx.beginPath(); ctx.arc(cx, cy, orbitR * 1.35, 0, Math.PI * 2); ctx.fill();
+
+      // 현재 궤도
+      ctx.strokeStyle = C.accent;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, cy, orbitR, 0, Math.PI * 2); ctx.stroke();
+
+      // 원자핵 (양성자)
+      ctx.fillStyle = C.accent2;
+      ctx.shadowColor = C.accent2; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // 전자 + 꼬리
+      for (let i = 6; i >= 0; i--) {
+        const a = phase - i * 0.09;
+        ctx.globalAlpha = i === 0 ? 1 : 0.35 * (1 - i / 7);
+        ctx.fillStyle = C.text;
+        ctx.beginPath();
+        ctx.arc(cx + orbitR * Math.cos(a), cy + orbitR * Math.sin(a), i === 0 ? 4.5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 라벨
+      ctx.font = '11px "IBM Plex Mono", monospace';
+      ctx.fillStyle = C.muted;
+      ctx.textAlign = 'center';
+      ctx.fillText('p⁺', cx, cy + 22);
+
+      if (!reduceMotion) requestAnimationFrame(drawAtom);
+    }
+
+    // ---------- 연결 ----------
+    function setRatio(newR, fromSlider) {
+      r = newR;
+      if (!fromSlider) slider.value = Math.log2(r).toFixed(3);
+      updateStats();
+      drawSpectrum();
+      if (reduceMotion) drawAtom(performance.now());
+    }
+
+    slider.addEventListener('input', () => {
+      let v = +slider.value;
+      if (Math.abs(v) < 0.02) v = 0; // 1×에 살짝 달라붙기
+      setRatio(Math.pow(2, v), true);
+    });
+    presetBtns.forEach((b) => b.addEventListener('click', () => setRatio(+b.dataset.r, false)));
+
+    function resize() {
+      spec = fitCanvas(specCv);
+      atom = fitCanvas(atomCv);
+      drawSpectrum();
+      if (reduceMotion) drawAtom(performance.now());
+    }
+    window.addEventListener('resize', resize);
+
+    // 폰트가 늦게 도착해도 캔버스 글자가 맞도록
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(resize);
+    resize();
+    updateStats();
+    if (!reduceMotion) requestAnimationFrame(drawAtom);
+  })();
+  </script>
+</body>
+</html>
